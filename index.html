@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Red ASCII Eye</title>
+<style>
+  body {
+    margin: 0;
+    background: #050000;
+    color: #ff2a2a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+    font-family: monospace;
+  }
+  pre {
+    font-size: 9px;
+    line-height: 9px;
+    letter-spacing: 1px;
+    user-select: none;
+    text-shadow: 0 0 8px rgba(255, 30, 30, 0.65);
+  }
+  .hint {
+    position: fixed;
+    bottom: 20px;
+    color: #7a1c1c;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<pre id="screen"></pre>
+<div class="hint">Води пальцем • Тапни, чтобы моргнул</div>
+
+<script>
+const screen = document.getElementById('screen');
+const W = 64;
+const H = 30;
+const chars = " .:-=+*#%@MW&8$";
+
+let targetX = 0, targetY = 0;
+let curX = 0, curY = 0;
+let blink = 0; // состояние моргания (0 - открыт, 1 - закрыт)
+let blinking = false;
+
+function updateTarget(clientX, clientY) {
+  const normX = (clientX / window.innerWidth) * 2 - 1;
+  const normY = (clientY / window.innerHeight) * 2 - 1;
+  targetX = normX * 12;
+  targetY = normY * 5;
+}
+
+function triggerBlink() {
+  if (!blinking) blinking = true;
+}
+
+window.addEventListener('touchmove', e => updateTarget(e.touches[0].clientX, e.touches[0].clientY));
+window.addEventListener('touchstart', e => {
+  updateTarget(e.touches[0].clientX, e.touches[0].clientY);
+  triggerBlink();
+});
+window.addEventListener('mousemove', e => updateTarget(e.clientX, e.clientY));
+window.addEventListener('mousedown', triggerBlink);
+
+function render() {
+  curX += (targetX - curX) * 0.15;
+  curY += (targetY - curY) * 0.15;
+
+  if (blinking) {
+    blink += 0.22;
+    if (blink >= 1) {
+      blink = 1;
+      blinking = false;
+    }
+  } else if (blink > 0) {
+    blink -= 0.18;
+    if (blink < 0) blink = 0;
+  }
+
+  let output = "";
+  const cx = W / 2;
+  const cy = H / 2;
+  const lidFactor = 1 + blink * 14; // сужение века при моргании
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (x - cx) * 0.55;
+      const dy = (y - cy) * 1.1;
+      const eyeShape = Math.abs(dy) * lidFactor + (dx * dx) * 0.045;
+
+      if (eyeShape > 11.5) {
+        const noise = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) * 5;
+        output += "/\\|()[]{}?"[Math.floor(noise) % 10];
+      } else if (eyeShape > 10.0) {
+        output += "#";
+      } else {
+        const px = dx - curX * 0.55;
+        const py = dy - curY * 1.1;
+        const dist = Math.sqrt(px * px + py * py);
+
+        if (dist < 2.3) {
+          output += (px > 0.6 && py < -0.6) ? "@" : " ";
+        } else if (dist < 5.8) {
+          const angle = Math.atan2(py, px);
+          const rays = Math.sin(angle * 16) * 1.5;
+          const idx = Math.min(chars.length - 1, Math.max(2, Math.floor(dist * 1.8 + rays)));
+          output += chars[idx];
+        } else {
+          const shade = Math.floor(eyeShape * 0.4);
+          output += " .:-"[Math.min(3, shade)];
+        }
+      }
+    }
+    output += "\n";
+  }
+
+  screen.textContent = output;
+  requestAnimationFrame(render);
+}
+
+render();
+</script>
+</body>
+</html>
